@@ -16,9 +16,16 @@
 - **Nhật ký & góp ý**: mọi thao tác được ghi kèm thời gian và trạng thái; nút Góp ý lưu kèm ngữ cảnh.
 - Giao diện sáng / tối theo bộ nhận diện TKUP.
 
-## Dùng bản đóng gói
+## Cách chạy
 
-Tải file `TKUP-Show-x.y.z.exe` ở mục Releases, đặt vào một thư mục riêng rồi chạy. Mọi dữ liệu (file nhập vào, cấu hình, nhật ký) nằm trong thư mục `DuLieu` cạnh file chạy — chép cả thư mục sang máy khác là mang theo được toàn bộ chương trình sự kiện.
+1. Tải file `TKUP-Show-x.y.z.zip` (bản đầy đủ, có sẵn Node.js), giải nén ra một thư mục riêng.
+2. Bấm đúp `TKUP-Show.bat`. Một cửa sổ đen nhỏ hiện ra (giữ nó mở trong suốt sự kiện) và bảng điều khiển mở trong Microsoft Edge hoặc Chrome.
+3. Bấm **Mở màn Show**. Nếu máy đang cắm màn hình thứ hai, màn show mở sẵn trên đó; nếu không, kéo cửa sổ sang màn LED. **Bấm đúp vào màn show** để chiếu toàn màn hình (việc bấm này cũng cho phép video phát có tiếng).
+4. Đóng bảng điều khiển thì tool tự tắt sau khoảng nửa phút.
+
+Tool chỉ chạy trên máy của bạn (địa chỉ `127.0.0.1`), không cần mạng trừ khi nhập slide từ link Google Slides. Mọi dữ liệu (file nhập vào, cấu hình, nhật ký, file xuất) nằm trong thư mục `DuLieu` cạnh file chạy — chép cả thư mục sang máy khác là mang theo được toàn bộ chương trình sự kiện.
+
+Yêu cầu: Windows 10/11 có Microsoft Edge hoặc Chrome. Nhập file PowerPoint cần máy có cài PowerPoint.
 
 ## Phím tắt
 
@@ -30,16 +37,14 @@ Tải file `TKUP-Show-x.y.z.exe` ở mục Releases, đặt vào một thư mụ
 | B | Màn đen |
 | F | Nhỏ dần nhạc |
 | Esc | Huỷ hẹn giờ |
-| Ctrl+Shift+O | Đóng màn show |
+| Bấm đúp vào màn show | Bật / tắt toàn màn hình |
 
 ## Chạy từ mã nguồn
 
-Cần Node.js 20 trở lên.
+Cần Node.js 20 trở lên, không cần cài thêm thư viện nào.
 
 ```
-npm install
-npm start
-npm run build
+node server.js
 ```
 
 ## Lưu ý khi làm sự kiện
