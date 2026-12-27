@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; style-src 'self' 'unsafe-inline'">
+<title>TKUP Show</title>
+<link rel="stylesheet" href="css/stage.css">
+<link rel="stylesheet" href="css/control.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="assets/icon.png" alt="">
+    <div><b>TKUP Show</b><span>Trình chiếu sự kiện</span></div>
+  </div>
+  <div class="top-mid">
+    <span id="clock" class="clock">--:--:--</span>
+    <span id="progress" class="progress" hidden></span>
+    <span id="offline" class="progress offline" hidden>Mất kết nối máy chủ của tool — hãy mở lại bằng file chạy</span>
+  </div>
+  <div class="top-right">
+    <button id="btnOutput" class="btn pri">Mở màn Show</button>
+    <button id="btnFeedback" class="btn">Góp ý</button>
+    <button id="btnTheme" class="btn" title="Đổi giao diện sáng/tối">Sáng</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="left">
+    <div class="monitors">
+      <div class="mon-wrap">
+        <div class="mon-head"><span class="tag pv">XEM TRƯỚC</span><span id="pvLabel" class="mon-label">Chưa chọn nguồn</span></div>
+        <div class="monitor pv" id="pvStage"></div>
+      </div>
+      <div class="take-col">
+        <button id="btnTake" class="btn take" title="Đưa nguồn xem trước lên màn show (Enter)">CHIẾU<small>Enter</small></button>
+        <button id="btnCut" class="btn" title="Chiếu ngay, không hiệu ứng">Cắt ngay</button>
+        <button id="btnBlack" class="btn" title="Tắt hình màn show (phím B)">Màn đen</button>
+      </div>
+      <div class="mon-wrap">
+        <div class="mon-head"><span class="tag live">ĐANG CHIẾU</span><span id="pgLabel" class="mon-label">Màn đen</span><span id="outState" class="out-state off">Màn show: tắt</span></div>
+        <div class="monitor pg" id="pgStage"></div>
+        <div class="transport" id="transport" hidden>
+          <button class="btn sm" id="tpPrev" title="Mục trước">Trước</button>
+          <button class="btn sm" id="tpPlay">Tạm dừng</button>
+          <button class="btn sm" id="tpRestart" title="Phát lại từ đầu">Từ đầu</button>
+          <button class="btn sm" id="tpNext" title="Mục sau">Sau</button>
+          <input type="range" id="tpSeek" min="0" max="1000" value="0" aria-label="Vị trí video">
+          <span id="tpTime" class="mono">0:00 / 0:00</span>
+          <label class="field-inline"><span>Âm lượng</span><input type="range" id="tpVol" min="0" max="100" value="100"></label>
+        </div>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="slides" class="on">Slide</button>
+      <button data-tab="banners">Banner</button>
+      <button data-tab="videos">Video</button>
+      <button data-tab="preshow">Video chờ</button>
+      <button data-tab="random">Quay số</button>
+      <button data-tab="log">Nhật ký &amp; góp ý</button>
+      <button data-tab="settings">Cài đặt</button>
+    </nav>
+
+    <div class="panels">
+      <!-- SLIDE -->
+      <div class="panel on" data-panel="slides">
+        <div class="split">
+          <div class="deck-col">
+            <div class="row">
+              <button class="btn pri sm" id="deckAdd">Nhập slide</button>
+              <button class="btn sm" id="deckLink">Từ link Google Slides</button>
+            </div>
+            <div class="hint">PowerPoint, PDF (Canva / Google Slides tải về) hoặc bộ ảnh. Kéo thả file vào đây cũng được.</div>
+            <div class="deck-list" id="deckList"></div>
+          </div>
+          <div class="deck-main">
+            <div class="row">
+              <button class="btn sm" id="slPrev">Slide trước</button>
+              <button class="btn pri sm" id="slNext">Slide sau</button>
+              <button class="btn sm" id="slFirst">Chiếu từ đầu</button>
+              <span class="hint" id="slInfo"></span>
+              <span class="spacer"></span>
+              <span class="hint">Bấm 1 lần: xem trước · Bấm đúp: chiếu ngay · Phím mũi tên / bút trình chiếu: chuyển slide</span>
+            </div>
+            <div class="grid thumbs" id="slideGrid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BANNER -->
+      <div class="panel" data-panel="banners">
+        <div class="row">
+          <button class="btn pri sm" id="bannerAdd">Thêm banner</button>
+          <label class="field-inline"><span>Tự chuyển banner mỗi</span><input type="number" min="0" max="3600" data-set="bannerAutoSec" class="num"><span>giây (0 = tắt)</span></label>
+          <span class="spacer"></span>
+          <span class="hint">Bấm 1 lần: xem trước · Bấm đúp: chiếu ngay · Chuột phải: thêm tuỳ chọn</span>
+        </div>
+        <div class="grid" id="bannerGrid"></div>
+      </div>
+
+      <!-- VIDEO -->
+      <div class="panel" data-panel="videos">
+        <div class="row">
+          <button class="btn pri sm" id="videoAdd">Thêm video</button>
+          <label class="field-inline"><span>Khi video hết</span>
+            <select data-set="videoEndAction">
+              <option value="hold">Giữ khung hình cuối</option>
+              <option value="back">Về cảnh trước đó</option>
+              <option value="next">Phát video kế tiếp</option>
+              <option value="black">Về màn đen</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" data-set="duckOnVideo"><span>Tự nhỏ dần nhạc khi chiếu video</span></label>
+          <span class="spacer"></span>
+          <span class="hint">Bấm đúp: chiếu ngay</span>
+        </div>
+        <div class="grid" id="videoGrid"></div>
+      </div>
+
+      <!-- VIDEO CHỜ -->
+      <div class="panel" data-panel="preshow">
+        <div class="row">
+          <button class="btn pri sm" id="preshowAdd">Thêm video / ảnh chờ</button>
+          <button class="btn acc sm" id="preshowGo">Chạy vòng lặp chờ</button>
+          <label class="field-inline"><span>Âm lượng</span><input type="range" min="0" max="100" id="preshowVol"><span id="preshowVolTxt" class="mono"></span></label>
+          <label class="field-inline"><span>Mỗi ảnh hiện</span><input type="number" min="1" max="600" data-set="preshowImageSec" class="num"><span>giây</span></label>
+          <span class="spacer"></span>
+          <span class="hint">Các mục chạy lần lượt rồi lặp lại cho đến khi bạn chiếu nguồn khác.</span>
+        </div>
+        <div class="grid" id="preshowGrid"></div>
+      </div>
+
+      <!-- QUAY SỐ -->
+      <div class="panel" data-panel="random">
+        <div class="split rnd-split">
+          <div class="rnd-col">
+            <div class="row">
+              <label class="check"><input type="radio" name="rndMode" value="list"><span>Theo danh sách</span></label>
+              <label class="check"><input type="radio" name="rndMode" value="range"><span>Theo dãy số</span></label>
+            </div>
+            <div id="rndListBox">
+              <textarea id="rndText" spellcheck="false" placeholder="Mỗi dòng một người. Có thể dán thẳng từ Excel.&#10;Nguyễn Văn A, 121001234&#10;Trần Thị B, 121005678"></textarea>
+              <div class="row">
+                <button class="btn sm" id="rndFile">Nhập từ file .txt / .csv</button>
+                <span class="hint" id="rndCount"></span>
+              </div>
+            </div>
+            <div id="rndRangeBox" class="row" hidden>
+              <label class="field-inline"><span>Từ số</span><input type="number" id="rndFrom" class="num"></label>
+              <label class="field-inline"><span>đến số</span><input type="number" id="rndTo" class="num"></label>
+              <span class="hint" id="rndRangeCount"></span>
+            </div>
+            <label class="field"><span>Tiêu đề trên màn show</span><input type="text" id="rndTitle"></label>
+            <div class="row">
+              <label class="field-inline"><span>Mỗi lần quay</span><input type="number" min="1" max="30" id="rndN" class="num"><span>người</span></label>
+              <label class="field-inline"><span>Quay trong</span><input type="number" min="1" max="60" id="rndSec" class="num"><span>giây</span></label>
+              <label class="check"><input type="checkbox" id="rndNoRepeat"><span>Không trúng lặp lại</span></label>
+            </div>
+          </div>
+          <div class="rnd-col">
+            <div class="row">
+              <button class="btn sm" id="rndShow">Đưa màn quay số lên xem trước</button>
+              <button class="btn pri" id="rndSpin">QUAY</button>
+              <button class="btn acc" id="rndStop" disabled>Chốt ngay</button>
+              <button class="btn sm" id="rndIdle">Về màn chờ quay</button>
+            </div>
+            <div class="row">
+              <b>Người trúng</b><span class="hint" id="rndLeft"></span><span class="spacer"></span>
+              <button class="btn sm" id="rndExport">Xuất danh sách</button>
+              <button class="btn sm danger" id="rndClear">Xoá kết quả</button>
+            </div>
+            <div class="winner-list" id="rndWinners"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NHẬT KÝ -->
+      <div class="panel" data-panel="log">
+        <div class="split">
+          <div class="rnd-col">
+            <b>Góp ý đã lưu</b>
+            <div class="row">
+              <button class="btn pri sm" id="fbNew">Viết góp ý</button>
+              <button class="btn sm" id="fbExport">Xuất góp ý</button>
+              <button class="btn sm" id="logFolder">Mở thư mục nhật ký</button>
+            </div>
+            <div class="log-list" id="fbList"></div>
+          </div>
+          <div class="rnd-col">
+            <b>Nhật ký thao tác (phiên này)</b>
+            <div class="hint">Mọi thao tác đều được ghi kèm thời gian, tab đang mở và nội dung đang chiếu; lưu theo ngày trong thư mục DuLieu/logs.</div>
+            <div class="log-list mono" id="logList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CÀI ĐẶT -->
+      <div class="panel" data-panel="settings">
+        <div class="settings">
+          <fieldset><legend>Chuyển cảnh</legend>
+            <label class="field-inline"><span>Hiệu ứng mờ khi chuyển cảnh</span><input type="number" min="0" max="5000" step="50" data-set="transitionMs" class="num"><span>mili giây (0 = cắt)</span></label>
+            <label class="field-inline"><span>Hiệu ứng mờ giữa các slide</span><input type="number" min="0" max="2000" step="50" data-set="slideMs" class="num"><span>mili giây</span></label>
+          </fieldset>
+          <fieldset><legend>Cách đặt hình vào màn show</legend>
+            <label class="field-inline"><span>Slide</span><select data-set="slideFit"><option value="contain">Vừa khít, giữ tỉ lệ</option><option value="cover">Phủ kín, cắt mép</option><option value="fill">Kéo giãn cho đầy</option></select></label>
+            <label class="field-inline"><span>Banner</span><select data-set="bannerFit"><option value="contain">Vừa khít, giữ tỉ lệ</option><option value="cover">Phủ kín, cắt mép</option><option value="fill">Kéo giãn cho đầy</option></select></label>
+            <label class="field-inline"><span>Video</span><select data-set="videoFit"><option value="contain">Vừa khít, giữ tỉ lệ</option><option value="cover">Phủ kín, cắt mép</option><option value="fill">Kéo giãn cho đầy</option></select></label>
+          </fieldset>
+          <fieldset><legend>Dữ liệu</legend>
+            <div class="row">
+              <button class="btn sm" id="openData">Mở thư mục dữ liệu</button>
+              <span class="hint" id="dataPath"></span>
+            </div>
+            <div class="hint">Mọi file bạn nhập đều được chép nguyên bản vào thư mục này, không nén lại.</div>
+          </fieldset>
+          <fieldset><legend>Phím tắt</legend>
+            <div class="keys">
+              <span><kbd>Enter</kbd> Chiếu nguồn xem trước</span>
+              <span><kbd>→</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> Slide sau</span>
+              <span><kbd>←</kbd> <kbd>PageUp</kbd> Slide trước</span>
+              <span><kbd>B</kbd> Màn đen</span>
+              <span><kbd>F</kbd> Nhỏ dần nhạc</span>
+              <span><kbd>Esc</kbd> Huỷ hẹn giờ</span>
+              <span>Bấm đúp vào màn show: bật / tắt toàn màn hình</span>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card music">
+      <div class="card-head"><b>Nhạc sự kiện</b><button class="btn sm" id="musicAdd">Thêm nhạc</button></div>
+      <div class="pads" id="pads"></div>
+      <div class="now">
+        <div class="now-name" id="nowName">Chưa phát bài nào</div>
+        <input type="range" id="musicSeek" min="0" max="1000" value="0" aria-label="Vị trí bài nhạc">
+        <div class="row tight"><span id="musicTime" class="mono">0:00</span><span class="spacer"></span><span id="musicLeft" class="mono">-0:00</span></div>
+        <div class="row tight">
+          <button class="btn sm" id="musicToggle">Phát tiếp</button>
+          <button class="btn sm danger" id="musicStop">Dừng hẳn</button>
+          <label class="field-inline grow"><span>Âm lượng</span><input type="range" id="musicVol" min="0" max="100"></label>
+        </div>
+        <button class="btn fade" id="musicFade" title="Phím F">NHỎ DẦN RỒI TẮT</button>
+        <label class="field-inline"><span>Nhỏ dần trong</span><input type="number" min="0.5" max="30" step="0.5" data-set="fadeOutSec" class="num"><span>giây</span></label>
+      </div>
+    </section>
+
+    <section class="card timer">
+      <div class="card-head"><b>Hẹn giờ tự chuyển</b><span id="timerBig" class="timer-big mono" hidden>00:00</span></div>
+      <div id="timerForm">
+        <div class="row tight">
+          <label class="field-inline"><span>Sau</span><input type="number" min="1" max="36000" id="timerSec" class="num"><span>giây</span></label>
+          <span class="chips" id="timerChips">
+            <button data-s="10">10s</button><button data-s="30">30s</button><button data-s="60">1 phút</button><button data-s="180">3 phút</button><button data-s="300">5 phút</button>
+          </span>
+        </div>
+        <label class="field"><span>Màn show chuyển sang</span><select id="timerScene"></select></label>
+        <label class="field"><span>Nhạc</span><select id="timerMusic"></select></label>
+        <label class="check"><input type="checkbox" id="timerShow"><span>Hiện đồng hồ đếm ngược trên màn show</span></label>
+      </div>
+      <div class="hint" id="timerPlan"></div>
+      <div class="row tight">
+        <button class="btn pri grow" id="timerStart">Bắt đầu đếm</button>
+        <button class="btn danger" id="timerCancel" hidden>Huỷ hẹn giờ</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div id="toasts" class="toasts"></div>
+<div id="dropHint" class="drop-hint" hidden>Thả file vào đây để nhập</div>
+
+<script src="js/api.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/app.js"></script>
+<script src="js/music.js"></script>
+<script src="js/media.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

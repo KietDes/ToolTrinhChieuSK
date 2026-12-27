@@ -1,0 +1,8 @@
+node_modules/
+tools/
+dist/
+DuLieu/
+Nhạc sự kiện/
+.claude/
+*.log
+desktop.ini

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; style-src 'self' 'unsafe-inline'">
+<title>TKUP Show — Màn hình trình chiếu</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="css/stage.css">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; user-select: none; }
+  body.idle { cursor: none; }
+  #stage { position: fixed; inset: 0; }
+  #hint {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9; max-width: 92vw; text-align: center;
+    background: rgba(13, 13, 13, .82); color: #fff; border: 2px solid #FFC928; border-radius: 12px; padding: 10px 18px;
+    font: 600 15px/1.4 "Segoe UI", system-ui, sans-serif; transition: opacity .3s; pointer-events: none;
+  }
+  #hint b { color: #FFC928; }
+  body.idle #hint, body.full #hint { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">Kéo cửa sổ này sang màn LED rồi <b>bấm đúp</b> để chiếu toàn màn hình. Bấm đúp lần nữa (hoặc Esc) để thoát.</div>
+<script src="js/api.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/output.js"></script>
+</body>
+</html>

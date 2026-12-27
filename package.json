@@ -1,0 +1,13 @@
+{
+  "name": "tkup-show",
+  "productName": "TKUP Show",
+  "version": "1.0.0",
+  "description": "Tool trình chiếu sự kiện: slide, banner, video, nhạc, quay số — 2 màn hình (điều khiển + show).",
+  "author": "TKUP",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

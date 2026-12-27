@@ -1,0 +1,55 @@
+/* Khởi động bảng điều khiển. */
+(async function () {
+  'use strict';
+  const TK = window.TK, api = window.api, { $ } = TK;
+  try {
+    const init = await api.init();
+    TK.info = init;
+    TK.baseUrl = init.baseUrl;
+    TK.state = TK.normalize(init.state);
+    TK.applyTheme();
+
+    TK.pv = new TK.Stage($('#pvStage'), { muted: true });
+    TK.pg = new TK.Stage($('#pgStage'), { muted: true });
+
+    TK.core.initTabs();
+    TK.core.bindSettings();
+    TK.core.initTransport();
+    TK.core.initOutput();
+    TK.music.init();
+    TK.media.init();
+    TK.random.init();
+    TK.timer.init();
+    TK.logView.init();
+    TK.core.initKeys();
+    TK.core.initDrop();
+    TK.refreshLabels();
+    TK.core.initBus();
+
+    $('#btnTake').onclick = () => TK.take();
+    $('#btnCut').onclick = () => TK.take(null, { ms: 0 });
+    $('#btnBlack').onclick = () => TK.black();
+    $('#btnTheme').onclick = () => { TK.state.theme = TK.state.theme === 'light' ? 'dark' : 'light'; TK.applyTheme(); TK.save(); };
+    $('#openData').onclick = () => api.openFolder('data');
+    $('#dataPath').textContent = init.dataDir;
+
+    const clock = $('#clock');
+    const tick = () => { clock.textContent = new Date().toLocaleTimeString('vi-VN', { hour12: false }); };
+    tick();
+    setInterval(tick, 500);
+
+    api.connect({ progress: TK.progress, online: (ok) => { $('#offline').hidden = ok; } });
+    window.addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = ''; });
+    const wake = () => { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); };
+    wake();
+    document.addEventListener('visibilitychange', wake);
+
+    TK.log('app', `Mở tool (bản ${init.version})`);
+    TK.checkMissing();
+  } catch (e) {
+    console.error(e);
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-back"><div class="modal"><h3>Tool không khởi động được</h3><p></p></div></div>');
+    document.querySelector('.modal-back p').textContent = String(e && e.stack || e);
+    try { api.log({ ts: new Date().toISOString(), action: 'error', detail: 'boot: ' + (e && e.stack || e) }); } catch {}
+  }
+})();
