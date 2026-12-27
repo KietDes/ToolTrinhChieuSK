@@ -6,6 +6,8 @@
 
 - **Cảnh nhanh**: ghim banner, video, slide hay dùng thành một hàng nút (giống danh sách Scenes của OBS) để chuyển cảnh bằng một cú bấm.
 - **Hai màn hình**: *Xem trước* và *Đang chiếu*. Bấm 1 lần để xem trước, bấm đúp hoặc nút **CHIẾU** (Enter) để đưa lên màn show.
+- **Bàn trộn âm** (giống Audio Mixer của OBS): đồng hồ mức âm và cần kéo cho Tổng, Nhạc, Video; nút tắt tiếng toàn bộ. Mọi âm thanh phát từ máy điều khiển, màn show chỉ có hình.
+- **Sự kiện**: đặt tên sự kiện; xong thì bấm **Lưu & kết thúc** để cất trọn bộ video, ảnh, slide, cấu hình vào thư mục `SuKien` và dọn sạch tool (giữ lại nhạc). Có thể mở lại sự kiện đã lưu.
 - **Màn show riêng**: chọn màn hình LED để chiếu toàn màn hình, hoặc mở dạng cửa sổ tự kéo.
 - **Nhạc sự kiện**: mỗi bài một ô, bấm là phát. Nút **NHỎ DẦN RỒI TẮT** (phím F), lặp lại, âm lượng riêng từng bài.
 - **Slide**: nhập PowerPoint (cần máy có PowerPoint), PDF (Canva / Google Slides tải về), bộ ảnh, hoặc dán link Google Slides. Slide được dựng thành ảnh ngang 3840px.
@@ -50,6 +52,8 @@ node server.js
 
 ## Lưu ý khi làm sự kiện
 
+- Loa của hội trường phải nối với máy điều khiển (nơi chạy tool): cả nhạc và tiếng video đều phát từ đó.
+- Mỗi video có nhãn độ phân giải gốc. Nhãn vàng (dưới 720p) nghĩa là video sẽ mờ khi phóng lên màn LED 1920×1080; hãy xin file gốc từ 1080p.
 - Video nên là MP4 (H.264 + AAC). File MOV/HEVC/ProRes có thể không phát được.
 - PowerPoint nhập vào thành ảnh tĩnh: hiệu ứng động và video nhúng trong slide không chạy. Video cần chiếu hãy đưa vào tab Video.
 - Nếu để tool trong Google Drive, hãy bật "Có sẵn khi ngoại tuyến" cho thư mục để file không phải tải về giữa chừng.

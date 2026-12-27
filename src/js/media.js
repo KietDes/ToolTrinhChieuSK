@@ -27,6 +27,15 @@
         ? h('video', { class: 'thumb', src: src + '#t=1', preload: 'metadata', muted: true, tabindex: '-1' })
         : h('img', { class: 'thumb', src, loading: 'lazy', decoding: 'async', alt: '' });
       const desc = cat === 'preshow' ? { type: 'preshow' } : { type: C.type, id: it.id };
+      // Nhãn độ phân giải gốc: video nhỏ hơn 720p sẽ bị mờ khi phóng lên màn LED.
+      const res = isVideo ? h('span', { class: 'res-tag' }, '') : null;
+      if (res) thumb.addEventListener('loadedmetadata', () => {
+        const vh = thumb.videoHeight, vw = thumb.videoWidth;
+        if (!vh) return;
+        res.textContent = vh >= 2160 ? '4K' : vh + 'p';
+        res.classList.toggle('low', vh < 720);
+        res.title = `File gốc ${vw}×${vh}.` + (vh < 720 ? ' Độ phân giải thấp: lên màn LED 1920×1080 sẽ bị mờ. Nên xin file gốc từ 1080p.' : '');
+      }, { once: true });
       const el = h('div', {
         class: 'item' + (TK.missing.has(it.path) ? ' missing' : ''), title: it.name,
         'data-key': cat === 'preshow' ? null : TK.key(desc),
@@ -44,7 +53,7 @@
           { label: 'Xoá khỏi tool', danger: true, run: () => remove(cat, it) },
         ]),
       },
-        thumb,
+        thumb, res,
         h('span', { class: 'badge' }, ''),
         h('span', { class: 'num-tag' }, String(i + 1)),
         h('div', { class: 'cap' }, h('span', {}, it.name),

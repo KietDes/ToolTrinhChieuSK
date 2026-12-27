@@ -18,7 +18,9 @@
     TK.applyTheme();
 
     TK.pv = new TK.Stage($('#pvStage'), { muted: true });
-    TK.pg = new TK.Stage($('#pgStage'), { muted: true });
+    // Màn "Đang chiếu" là nơi phát tiếng video; màn show chỉ có hình nên không bao giờ bị trình duyệt chặn tiếng.
+    TK.audio.init();
+    TK.pg = new TK.Stage($('#pgStage'), { muted: false, tight: true, solo: () => !TK.outAlive(), onVideo: (v) => TK.audio.connect(v, 'video'), onStatus: TK.pgStatus });
 
     TK.core.initTabs();
     TK.core.bindSettings();
@@ -29,6 +31,7 @@
     TK.random.init();
     TK.timer.init();
     TK.logView.init();
+    TK.event.init();
     TK.core.initKeys();
     TK.core.initDrop();
     TK.refreshLabels();
@@ -48,7 +51,7 @@
     setInterval(tick, 500);
 
     api.connect({ progress: TK.progress, online: (ok) => { $('#offline').hidden = ok; } });
-    window.addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = ''; });
+    window.addEventListener('beforeunload', (e) => { if (TK.leaving) return; e.preventDefault(); e.returnValue = ''; });
     const wake = () => { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); };
     wake();
     document.addEventListener('visibilitychange', wake);

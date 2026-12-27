@@ -35,6 +35,7 @@
     const p = { audio, track, gain: 1, iv: null, fading: false };
     audio.preload = 'auto';
     audio.loop = !!track.loop;
+    TK.audio.connect(audio, 'music');
     audio.src = TK.url(track.path);
     applyVol(p);
     audio.addEventListener('ended', () => { if (cur === p) { TK.log('nhạc', 'Hết bài: ' + track.name); renderNow(); } });
@@ -173,9 +174,6 @@
     $('#musicToggle').onclick = toggle;
     $('#musicStop').onclick = stop;
     $('#musicFade').onclick = () => fadeOut();
-    const vol = $('#musicVol');
-    vol.value = Math.round(master() * 100);
-    vol.addEventListener('input', () => { TK.state.settings.musicVolume = vol.value / 100; if (cur) applyVol(cur); TK.save(); });
     const seek = $('#musicSeek');
     seek.addEventListener('pointerdown', () => { seeking = true; });
     seek.addEventListener('change', () => {
@@ -187,5 +185,5 @@
     renderPads();
   }
 
-  TK.music = { init, play, fadeOut, toggle, stop, add, isPlaying, current: () => (cur ? cur.track : null) };
+  TK.music = { init, play, fadeOut, toggle, stop, add, isPlaying, refreshVolume: () => { if (cur) applyVol(cur); }, current: () => (cur ? cur.track : null) };
 })();

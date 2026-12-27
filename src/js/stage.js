@@ -19,6 +19,9 @@
       this.master = !!opt.master;
       this.muted = !!opt.muted;
       this.onStatus = opt.onStatus || (() => {});
+      this.solo = opt.solo || null;   // hàm: true khi không có màn show nào đang chạy
+      this.tight = !!opt.tight;       // bám sát thời gian (dùng cho nơi phát tiếng)
+      this.onVideo = opt.onVideo || null;
       this.token = 0;
       this.layer = null;
       this.scene = { kind: 'black' };
@@ -29,6 +32,9 @@
       root.appendChild(this.ov);
       if (this.master) setInterval(() => this._report(), 250);
     }
+
+    /* Nơi quyết định nhịp chạy: màn show; hoặc màn xem trong bảng điều khiển khi chưa mở màn show. */
+    _lead() { return this.master || !!(this.solo && this.solo()); }
 
     set(scene, opt = {}) {
       scene = scene || { kind: 'black' };
@@ -88,8 +94,8 @@
           v.addEventListener('error', () => {
             this._error(sc, 'Không phát được video (định dạng/codec không hỗ trợ hoặc thiếu file)');
             res();
-            if (this.master && this.pl && this.pl.items.length > 1) {
-              setTimeout(() => { if (this.token === token && this.pl) this._plGo(this.pl.i + 1); }, 1200);
+            if (this._lead() && this.pl && this.pl.items.length > 1) {
+              setTimeout(() => { if (this.token === token && this.pl && this._lead()) this._plGo(this.pl.i + 1); }, 1200);
             }
           }, { once: true });
         });
@@ -99,6 +105,7 @@
           }, { once: true });
         }
         v.addEventListener('ended', () => this._ended(layer));
+        if (this.onVideo && !this.muted) { try { this.onVideo(v); } catch {} }
         v.src = sc.src;
         layer.appendChild(v);
         layer._video = v;
@@ -125,13 +132,13 @@
             // Trình duyệt chặn tiếng khi cửa sổ chưa từng được bấm: vẫn chiếu hình, báo về bảng điều khiển.
             v.muted = true;
             v.play().catch(() => {});
-            this._error(sc, 'Video đang chiếu KHÔNG CÓ TIẾNG vì màn show chưa được bấm lần nào. Hãy bấm 1 lần vào màn show.');
+            this.onStatus({ error: 'Trình duyệt đang chặn tiếng video. Hãy bấm một lần vào bảng điều khiển rồi chiếu lại.', src: sc.src });
           } else this._error(sc, 'Không phát được video: ' + e.message);
         });
       }
       if (layer._rnd) this._rndApply(layer);
-      if (this.master && this.pl && this.pl.items.length > 1 && sc.kind === 'image') {
-        this._plTimer = setTimeout(() => { if (this.pl) this._plGo(this.pl.i + 1); }, Math.max(1, Number(this.scene.imageSec) || 8) * 1000);
+      if (this._lead() && this.pl && this.pl.items.length > 1 && sc.kind === 'image') {
+        this._plTimer = setTimeout(() => { if (this.pl && this._lead()) this._plGo(this.pl.i + 1); }, Math.max(1, Number(this.scene.imageSec) || 8) * 1000);
       }
       if (old) {
         this._fadeAudio(old, ms);
@@ -159,18 +166,18 @@
     }
 
     _ended(layer) {
-      if (layer !== this.layer || !this.master) return;
+      if (layer !== this.layer || !this._lead()) return;
       if (this.pl) this._plGo(this.pl.i + 1);
       else this.onStatus({ ended: true, sid: this.scene.sid });
     }
 
     _error(sc, msg) {
-      if (this.master) this.onStatus({ error: msg, src: sc.src });
+      if (this._lead()) this.onStatus({ error: msg, src: sc.src });
     }
 
     _report() {
       const v = this.layer && this.layer._video;
-      const st = { sid: this.scene.sid, kind: this.scene.kind, pl: this.pl ? this.pl.i : null };
+      const st = { sid: this.scene.sid, kind: this.scene.kind, pl: this.pl ? this.pl.i : null, ts: Date.now() };
       if (v) { st.t = v.currentTime; st.d = isFinite(v.duration) ? v.duration : 0; st.paused = v.paused; }
       this.onStatus(st);
     }
@@ -182,7 +189,15 @@
       const L = this.layer, v = L && L._video;
       if (!v || st.t == null || L._sc.paused) return;
       if (this.pl && L._pli !== st.pl) return;
-      if (Math.abs(v.currentTime - st.t) > 0.6) { try { v.currentTime = st.t; } catch {} }
+      // Thời điểm thật của màn show lúc này (bù độ trễ truyền tin).
+      const target = st.paused ? st.t : st.t + Math.min(1, Math.max(0, (Date.now() - (st.ts || Date.now())) / 1000));
+      const drift = v.currentTime - target;
+      if (this.tight) {
+        // Nơi phát tiếng: lệch lớn thì nhảy, lệch nhỏ thì chỉnh nhẹ tốc độ để không vấp tiếng.
+        if (Math.abs(drift) > 0.3) { try { v.currentTime = target; } catch {} v.playbackRate = 1; }
+        else if (Math.abs(drift) > 0.045) v.playbackRate = drift > 0 ? 0.96 : 1.04;
+        else if (v.playbackRate !== 1) v.playbackRate = 1;
+      } else if (Math.abs(drift) > 0.6) { try { v.currentTime = target; } catch {} }
       if (st.paused && !v.paused) v.pause();
       else if (!st.paused && v.paused && !v.ended) v.play().catch(() => {});
     }
@@ -191,7 +206,7 @@
       if (!c) return;
       if (c.t === 'random') return this._rndCmd(c);
       if (c.t === 'next' || c.t === 'prev') {
-        if (this.master && this.pl) this._plGo(this.pl.i + (c.t === 'next' ? 1 : -1));
+        if (this._lead() && this.pl) this._plGo(this.pl.i + (c.t === 'next' ? 1 : -1));
         return;
       }
       if (c.t === 'volume') {

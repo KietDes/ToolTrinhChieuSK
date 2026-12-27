@@ -223,3 +223,24 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-bottom-w
 .transport #tpSeek { min-width: 90px; }
 .transport #tpTime { white-space: nowrap; }
 .transport .field-inline { flex: none; }
+
+/* ----- Bàn trộn âm ----- */
+.mx-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 50px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+.mx-row[data-ch="master"] { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mx-name { font: 700 12px var(--font-head); }
+.mx-mid { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mx-mid input[type="range"] { width: 100%; margin: 0; }
+.mx-meter { position: relative; height: 9px; border-radius: 3px; overflow: hidden; background: linear-gradient(90deg, #22C55E 0%, #22C55E 66%, #FFC928 66%, #FFC928 85%, #FF3B30 85%, #FF3B30 100%); }
+.mx-meter i { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: var(--input); opacity: .88; }
+.mx-meter u { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: #fff; }
+.mx-db { font-size: 11px; color: var(--muted); text-align: right; }
+.mixer.muted .mx-row[data-ch="master"] .mx-name { color: var(--live); }
+#mxMute.on { background: var(--live); border-color: var(--live); color: #fff; }
+#audioState.warn { color: var(--yellow); font-weight: 700; }
+
+/* ----- Sự kiện, chọn màn hình, nhãn độ phân giải ----- */
+.btn.ev { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-color: var(--yellow); }
+.sel-screen { max-width: 230px; height: 38px; }
+.item .res-tag { position: absolute; top: 6px; right: 6px; background: rgba(13, 13, 13, .75); color: #fff; font: 700 10px var(--font-head); padding: 2px 6px; border-radius: 4px; }
+.item .res-tag:empty { display: none; }
+.item .res-tag.low { background: var(--yellow); color: #0D0D0D; }

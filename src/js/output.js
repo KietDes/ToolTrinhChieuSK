@@ -3,11 +3,14 @@
   'use strict';
   const api = window.api;
   const log = (detail) => api.log({ ts: new Date().toISOString(), action: 'error', detail: 'output: ' + detail, src: 'output' });
+  /* Kín màn hình: do bấm đúp, do tool mở sẵn ở chế độ toàn màn hình, hoặc F11. */
+  const isFull = () => !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches || (innerWidth >= screen.width && innerHeight >= screen.height);
   const extra = () => ({
-    w: innerWidth, h: innerHeight, fs: !!document.fullscreenElement,
+    w: innerWidth, h: innerHeight, fs: isFull(),
+    pw: Math.round(innerWidth * devicePixelRatio), ph: Math.round(innerHeight * devicePixelRatio),
     act: navigator.userActivation ? navigator.userActivation.hasBeenActive : true,
   });
-  const stage = new TK.Stage(document.getElementById('stage'), { master: true, onStatus: (s) => api.bus.send('status', Object.assign(s, extra())) });
+  const stage = new TK.Stage(document.getElementById('stage'), { master: true, muted: true, onStatus: (s) => api.bus.send('status', Object.assign(s, extra())) });
 
   api.bus.on((ch, m) => {
     try {
@@ -25,7 +28,10 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch((e) => log('fullscreen: ' + e.message));
   });
-  document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', !!document.fullscreenElement));
+  const markFull = () => document.body.classList.toggle('full', isFull());
+  document.addEventListener('fullscreenchange', markFull);
+  window.addEventListener('resize', markFull);
+  markFull();
 
   /* Ẩn con trỏ và dòng hướng dẫn khi chuột đứng yên. */
   let idleTimer = null;

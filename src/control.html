@@ -21,6 +21,8 @@
     <span id="offline" class="progress offline" hidden>Mất kết nối máy chủ của tool — hãy mở lại bằng file chạy</span>
   </div>
   <div class="top-right">
+    <button id="btnEvent" class="btn ev" title="Tạo, lưu và kết thúc sự kiện">Tạo sự kiện</button>
+    <select id="outScreen" class="sel-screen" title="Chọn màn hình sẽ chiếu màn Show"></select>
     <button id="btnOutput" class="btn pri">Mở màn Show</button>
     <button id="btnFeedback" class="btn">Góp ý</button>
     <button id="btnTheme" class="btn" title="Đổi giao diện sáng/tối">Sáng</button>
@@ -250,10 +252,29 @@
         <div class="row tight">
           <button class="btn sm" id="musicToggle">Phát tiếp</button>
           <button class="btn sm danger" id="musicStop">Dừng hẳn</button>
-          <label class="field-inline grow"><span>Âm lượng</span><input type="range" id="musicVol" min="0" max="100"></label>
         </div>
         <button class="btn fade" id="musicFade" title="Phím F">NHỎ DẦN RỒI TẮT</button>
         <label class="field-inline"><span>Nhỏ dần trong</span><input type="number" min="0.5" max="30" step="0.5" data-set="fadeOutSec" class="num"><span>giây</span></label>
+      </div>
+    </section>
+
+    <section class="card mixer">
+      <div class="card-head"><b>Âm thanh</b><span class="hint" id="audioState"></span></div>
+      <div class="mx-row" data-ch="master">
+        <span class="mx-name">Tổng</span>
+        <div class="mx-mid"><div class="mx-meter"><i></i><u></u></div><input type="range" min="0" max="100" id="mx-master" aria-label="Âm lượng Tổng"></div>
+        <span class="mx-db mono">-∞</span>
+        <button class="btn sm" id="mxMute" title="Tắt / bật toàn bộ âm thanh">Tắt tiếng</button>
+      </div>
+      <div class="mx-row" data-ch="music">
+        <span class="mx-name">Nhạc</span>
+        <div class="mx-mid"><div class="mx-meter"><i></i><u></u></div><input type="range" min="0" max="100" id="mx-music" aria-label="Âm lượng Nhạc"></div>
+        <span class="mx-db mono">-∞</span>
+      </div>
+      <div class="mx-row" data-ch="video">
+        <span class="mx-name">Video</span>
+        <div class="mx-mid"><div class="mx-meter"><i></i><u></u></div><input type="range" min="0" max="100" id="mx-video" aria-label="Âm lượng Video"></div>
+        <span class="mx-db mono">-∞</span>
       </div>
     </section>
 
@@ -285,9 +306,11 @@
 <script src="js/api.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/app.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/music.js"></script>
 <script src="js/media.js"></script>
 <script src="js/extras.js"></script>
+<script src="js/event.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

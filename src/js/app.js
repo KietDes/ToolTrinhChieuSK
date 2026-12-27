@@ -10,14 +10,15 @@
     version: 1,
     theme: 'dark',
     settings: {
-      transitionMs: 400, slideMs: 150, fadeOutSec: 4, musicVolume: 1, duckOnVideo: true,
+      transitionMs: 400, slideMs: 150, fadeOutSec: 4, musicVolume: 1, masterVolume: 1, duckOnVideo: true,
       videoEndAction: 'hold', videoVolume: 1, bannerFit: 'contain', videoFit: 'contain', slideFit: 'contain',
-      bannerAutoSec: 0, preshowVolume: 0, preshowImageSec: 8,
+      bannerAutoSec: 0, preshowVolume: 0, preshowImageSec: 8, outScreen: 'auto',
     },
     music: [], banners: [], videos: [], preshow: [], decks: [], pins: [],
     random: { mode: 'list', from: 1, to: 300, listText: '', noRepeat: true, spinSec: 4, count: 1, title: 'QUAY SỐ MAY MẮN', winners: [] },
     timer: { seconds: 30, scene: 'none', music: 'fade', showOnOutput: false },
     runtime: { live: null },
+    event: { name: '', createdAt: '' },
   };
   function normalize(s) {
     s = s && typeof s === 'object' ? s : {};
@@ -90,7 +91,7 @@
     return new Promise((resolve) => {
       let field = null, sel = null;
       const done = (v) => { back.remove(); resolve(v); };
-      const submit = () => done(field ? { value: field.value, select: sel ? sel.value : undefined } : true);
+      const submit = () => done(field || sel ? { value: field ? field.value : '', select: sel ? sel.value : undefined } : true);
       const box = h('div', { class: 'modal' }, h('h3', {}, title), text ? h('p', {}, text) : null);
       if (select) {
         sel = h('select', {}, select.options.map((o) => h('option', { value: o.value }, o.label)));
@@ -110,7 +111,7 @@
         else if (e.key === 'Enter' && (!field || field.tagName !== 'TEXTAREA' || e.ctrlKey)) { e.preventDefault(); submit(); }
       });
       document.body.append(back);
-      const focusEl = field || box.querySelector('.btn.pri, .btn.danger');
+      const focusEl = field || sel || box.querySelector('.btn.pri, .btn.danger');
       focusEl.focus();
       if (field && field.select && input !== undefined) field.select();
     });
@@ -311,7 +312,9 @@
   function resendLive() {
     if (!TK.liveScene) return;
     const sc = Object.assign({}, TK.liveScene);
-    if (TK.status) {
+    const pv = TK.pg.layer && TK.pg.layer._video;
+    if (sc.kind === 'video' && pv && pv.currentTime > 0.5) sc.startAt = pv.currentTime; // nối tiếp đúng chỗ đang phát
+    else if (TK.status) {
       if (sc.kind === 'video' && TK.status.t) sc.startAt = TK.status.t;
       if (sc.kind === 'playlist' && TK.status.pl != null) sc.index = TK.status.pl;
     }
@@ -340,7 +343,35 @@
     });
     api.bus.send('hello', {});
   }
-  const cmd = (c) => api.bus.send('cmd', c);
+  /* Lệnh điều khiển video. Màn "Đang chiếu" trong bảng điều khiển là nơi phát tiếng nên luôn nhận lệnh âm lượng;
+     khi chưa mở màn show, nó nhận luôn mọi lệnh để vẫn chạy thử được. */
+  function cmd(c) {
+    api.bus.send('cmd', c);
+    if (c.t === 'volume' || (!outInfo.alive && c.t !== 'random')) TK.pg.cmd(c);
+  }
+  function setVideoVolume(v) {
+    v = Math.min(1, Math.max(0, Number(v) || 0));
+    const S = TK.state.settings;
+    if (TK.live.type === 'preshow') S.preshowVolume = v; else S.videoVolume = v;
+    if (TK.liveScene) { TK.liveScene.volume = v; TK.liveScene.muted = v === 0; }
+    cmd({ t: 'volume', v });
+    save();
+    emit('settings', 'videoVolume');
+    refreshLabels();
+  }
+  /* Chưa mở màn show: lấy thời gian video từ màn "Đang chiếu" để thanh điều khiển vẫn hoạt động. */
+  function soloTick() {
+    if (outInfo.alive) return;
+    const L = TK.pg.layer, v = L && L._video;
+    if (!v) return;
+    TK.status = { sid, t: v.currentTime, d: isFinite(v.duration) ? v.duration : 0, paused: v.paused, pl: TK.pg.pl ? TK.pg.pl.i : null };
+    if (!seeking) $('#tpSeek').value = TK.status.d ? Math.round((TK.status.t / TK.status.d) * 1000) : 0;
+    $('#tpTime').textContent = `${fmt(TK.status.t)} / ${fmt(TK.status.d)}`;
+    $('#tpPlay').textContent = v.paused ? 'Phát' : 'Tạm dừng';
+  }
+  function pgStatus(st) {
+    if (st.error) { toast(st.error, 'err'); log('error', st.error); } else if (st.ended) onVideoEnded();
+  }
 
   function initTransport() {
     $('#tpPlay').onclick = () => cmd({ t: 'toggle' });
@@ -353,33 +384,26 @@
       seeking = false;
       if (TK.status && TK.status.d) cmd({ t: 'seek', time: (seek.value / 1000) * TK.status.d });
     });
-    $('#tpVol').addEventListener('input', (e) => {
-      const v = e.target.value / 100, S = TK.state.settings;
-      if (TK.live.type === 'preshow') { S.preshowVolume = v; emit('settings'); } else S.videoVolume = v;
-      if (TK.liveScene) { TK.liveScene.volume = v; TK.liveScene.muted = v === 0; }
-      cmd({ t: 'volume', v });
-      save();
-    });
+    $('#tpVol').addEventListener('input', (e) => setVideoVolume(e.target.value / 100));
+    setInterval(soloTick, 250);
   }
 
   /* ---------- Màn show ---------- */
   let outLast = 0, outInfo = { alive: false }, outWarned = false, actWarned = false;
   function outSeen(st) {
     outLast = Date.now();
-    const info = { alive: true, fs: !!st.fs, act: st.act !== false, w: st.w, h: st.h };
-    if (info.alive !== outInfo.alive || info.fs !== outInfo.fs || info.act !== outInfo.act || info.w !== outInfo.w || info.h !== outInfo.h) { outInfo = info; renderOutState(); }
+    const info = { alive: true, fs: !!st.fs, act: true, w: st.w, h: st.h, pw: st.pw || st.w, ph: st.ph || st.h };
+    if (info.alive !== outInfo.alive || info.fs !== outInfo.fs || info.act !== outInfo.act || info.w !== outInfo.w || info.h !== outInfo.h || info.pw !== outInfo.pw) { outInfo = info; renderOutState(); }
   }
   function renderOutState() {
     const b = $('#btnOutput'), o = $('#outState'), on = outInfo.alive;
     b.textContent = on ? 'Đóng màn Show' : 'Mở màn Show';
     b.classList.toggle('live-on', on);
     b.classList.toggle('pri', !on);
-    o.textContent = !on ? 'Màn show: tắt' : !outInfo.act ? 'Màn show: CHƯA CÓ TIẾNG' : outInfo.fs ? 'Màn show: toàn màn hình' : 'Màn show: cửa sổ (bấm đúp để toàn màn hình)';
-    o.classList.toggle('on', on && outInfo.act);
-    o.classList.toggle('warn', on && !outInfo.act);
-    o.title = on && !outInfo.act ? 'Trình duyệt chỉ cho phát tiếng video sau khi cửa sổ màn show được bấm ít nhất 1 lần. Hãy bấm (hoặc bấm đúp để toàn màn hình) vào màn show.' : '';
-    if (on && !outInfo.act && !actWarned) { actWarned = true; toast('Hãy bấm 1 lần vào cửa sổ màn show (bấm đúp để toàn màn hình) — nếu không video chiếu lên sẽ không có tiếng.', 'warn', 12000); }
-    if (!on) actWarned = false;
+    o.textContent = !on ? 'Màn show: tắt' : outInfo.fs ? `Màn show: kín màn ${outInfo.pw}×${outInfo.ph}` : 'Màn show: CHƯA KÍN MÀN';
+    o.classList.toggle('on', on && outInfo.fs);
+    o.classList.toggle('warn', on && !outInfo.fs);
+    o.title = on && !outInfo.fs ? 'Màn show đang là cửa sổ thường nên hình bị thu nhỏ. Bấm đúp vào màn show hoặc nhấn F11 ở đó.' : '';
     if (on && outInfo.w > 0 && outInfo.h > 0) document.documentElement.style.setProperty('--ar', `${outInfo.w} / ${outInfo.h}`);
   }
   function initOutput() {
@@ -395,11 +419,41 @@
         return;
       }
       try {
-        const r = await api.outputOpen();
-        log('output', r.external ? 'Mở màn show trên màn hình phụ' : 'Mở màn show dạng cửa sổ');
-        if (!outWarned) { outWarned = true; toast(r.external ? 'Màn show đã mở trên màn hình phụ. Bấm đúp vào đó để chiếu toàn màn hình.' : 'Màn show đã mở dạng cửa sổ. Kéo sang màn LED rồi bấm đúp để chiếu toàn màn hình.', 'ok', 9000); }
+        await loadScreens();
+        const b = $('#btnOutput');
+        b.disabled = true;
+        let r;
+        try { r = await api.outputOpen($('#outScreen').value || 'auto'); } finally { b.disabled = false; }
+        log('output', r.external ? `Mở màn show kín màn hình ${r.screen} (${r.w}×${r.h})` : 'Mở màn show dạng cửa sổ');
+        if (!r.external) toast('Màn show đã mở dạng cửa sổ. Kéo sang màn cần chiếu rồi bấm đúp để kín màn hình.', 'ok', 8000);
+        else if (!r.full) toast('Màn show đã mở nhưng chưa tự phủ kín được. Hãy bấm đúp vào màn show (hoặc nhấn F11 ở đó).', 'warn', 10000);
       } catch (e) { toast(e.message, 'err'); }
     };
+    const sel = $('#outScreen');
+    sel.addEventListener('change', () => {
+      TK.state.settings.outScreen = sel.value;
+      save();
+      if (outInfo.alive) toast('Đóng màn Show rồi mở lại để chuyển sang màn hình vừa chọn.', 'warn');
+    });
+    window.addEventListener('focus', () => { if (document.activeElement !== sel) loadScreens(); });
+    loadScreens();
+  }
+  /* Danh sách màn hình để chọn nơi chiếu (nạp lại mỗi khi quay về cửa sổ, phòng khi vừa cắm màn LED). */
+  let screenSig = '';
+  async function loadScreens() {
+    let list = [];
+    try { list = await api.screens(); } catch {}
+    const sel = $('#outScreen'), want = TK.state.settings.outScreen || 'auto';
+    const sig = JSON.stringify(list) + want;
+    if (sig === screenSig) return;
+    screenSig = sig;
+    const ext = list.find((x) => !x.primary);
+    sel.textContent = '';
+    sel.append(h('option', { value: 'auto' }, ext ? `Tự chọn: màn hình ${ext.id} (${ext.pw}×${ext.ph})` : 'Tự chọn (chưa cắm màn hình phụ)'));
+    list.forEach((x) => sel.append(h('option', { value: x.id }, `Màn hình ${x.id} — ${x.pw}×${x.ph}${x.primary ? ' (màn chính)' : ''}`)));
+    sel.append(h('option', { value: 'window' }, 'Cửa sổ thường'));
+    sel.value = want;
+    if (sel.value !== want) sel.value = 'auto'; // màn hình đã chọn không còn cắm
   }
 
   /* ---------- Cài đặt gắn theo data-set ---------- */
@@ -530,7 +584,7 @@
   const onTick = (fn) => { tickFns.add(fn); return () => tickFns.delete(fn); };
 
   Object.assign(TK, {
-    ACCEPT, progress, importMedia, onTick, pin, renderPins,
+    ACCEPT, progress, importMedia, onTick, pin, renderPins, setVideoVolume, pgStatus, outAlive: () => outInfo.alive,
     $, $$, h, uid, fmt, on, emit, toast, menu, dialog, confirmBox, promptBox, save, log, url, find, key, describe, toScene,
     setPreview, take, black, retake, cmd, normalize, applyTheme, checkMissing, refreshLabels,
     core: { initBus, initTransport, initOutput, bindSettings, initTabs, initKeys, initDrop },

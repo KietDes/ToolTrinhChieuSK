@@ -67,7 +67,11 @@
     log: (entry) => { fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry), keepalive: true }).catch(() => {}); },
     feedbackAdd: (entry) => call('POST', '/api/feedback', entry),
     feedbackList: async () => (await call('GET', '/api/feedback')).list,
-    outputOpen: () => call('POST', '/api/output/open', {}),
+    outputOpen: (screen) => call('POST', '/api/output/open', { screen }),
+    screens: async () => (await call('GET', '/api/screens')).screens,
+    eventArchive: (name, state) => call('POST', '/api/event/archive', { name, state }),
+    eventList: async () => (await call('GET', '/api/event/list')).list,
+    eventRestore: (dir) => call('POST', '/api/event/restore', { dir }),
     /* Sự kiện từ máy chủ; đồng thời báo cho máy chủ biết bảng điều khiển còn mở. */
     connect: (handlers) => {
       const es = new EventSource('/events');

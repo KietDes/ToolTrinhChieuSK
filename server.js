@@ -17,6 +17,7 @@ const LOGS = path.join(DATA, 'logs');
 const EXPORTS = path.join(DATA, 'xuat');
 const STATE_FILE = path.join(DATA, 'state.json');
 const FEEDBACK_FILE = path.join(DATA, 'gop-y.jsonl');
+const EVENTS = process.env.TKUP_DATA ? path.join(DATA, 'su-kien') : path.join(BASE, 'SuKien');
 const ORIGINS = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
 const VERSION = (() => { try { return require('./package.json').version; } catch { return '1.0.0'; } })();
 
@@ -214,16 +215,135 @@ function openWindow(page, extra = []) {
   child.unref();
   return !!exe;
 }
-function externalScreen() {
+/* Danh sách màn hình đang cắm vào máy. */
+function listScreens() {
   return new Promise((resolve) => {
-    const cmd = "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { '{0}|{1}|{2}|{3}|{4}' -f $_.Primary,$_.Bounds.X,$_.Bounds.Y,$_.Bounds.Width,$_.Bounds.Height }";
+    const cmd = "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { '{0}|{1}|{2}|{3}|{4}|{5}' -f $_.Primary,$_.Bounds.X,$_.Bounds.Y,$_.Bounds.Width,$_.Bounds.Height,$_.DeviceName }; 'DPI|' + (Get-ItemProperty 'HKCU:\\Control Panel\\Desktop\\WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI";
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: 8000 }, (err, out) => {
-      if (err) return resolve(null);
-      const screens = String(out).trim().split(/\r?\n/).map((l) => l.trim().split('|')).filter((a) => a.length === 5)
-        .map((a) => ({ primary: a[0] === 'True', x: +a[1], y: +a[2], w: +a[3], h: +a[4] }));
-      resolve(screens.find((s) => !s.primary) || null);
+      if (err) return resolve([]);
+      const lines = String(out).trim().split(/\r?\n/).map((l) => l.trim().split('|'));
+      const dpi = Number((lines.find((a) => a[0] === 'DPI') || [])[1]) || 96;
+      resolve(lines.filter((a) => a.length === 6).map((a, i) => {
+        const primary = a[0] === 'True', k = primary ? dpi / 96 : 1;
+        return { id: String((/(\d+)\s*$/.exec(a[5]) || [])[1] || i + 1), primary, x: +a[1], y: +a[2], w: +a[3], h: +a[4], pw: Math.round(+a[3] * k), ph: Math.round(+a[4] * k) };
+      }));
     });
   });
+}
+
+/* Đưa cửa sổ màn show sang đúng màn hình rồi bật toàn màn hình (F11).
+   Edge hay nhớ vị trí cửa sổ cũ và bỏ qua lệnh đặt vị trí, nên tool tự xếp cửa sổ ở mức Windows. */
+const PLACE_SCRIPT = `param([int]$SX,[int]$SY,[int]$SW,[int]$SH,[string]$Exe,[string]$Url,[string]$Out)
+$ErrorActionPreference = 'Stop'
+Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public class TkWin {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  public static List<IntPtr> All(string prefix) {
+    List<IntPtr> list = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h)) return true;
+      StringBuilder sb = new StringBuilder(256);
+      GetWindowText(h, sb, 256);
+      if (sb.ToString().StartsWith(prefix)) list.Add(h);
+      return true;
+    }, IntPtr.Zero);
+    return list;
+  }
+  public static bool Covers(IntPtr h, int x, int y, int w, int hh) {
+    RECT r; GetWindowRect(h, out r);
+    return r.L == x && r.T == y && r.R == x + w && r.B == y + hh;
+  }
+  public static string Rect(IntPtr h) { RECT r; GetWindowRect(h, out r); return r.L + "," + r.T + "," + r.R + "," + r.B; }
+}
+"@
+# Ghi lại các cửa sổ đang có, mở cửa sổ màn show, rồi chờ cửa sổ MỚI xuất hiện.
+$log = New-Object System.Collections.Generic.List[string]
+function Done([string]$r) { $log.Add($r); if ($Out) { [IO.File]::WriteAllText($Out, ($log -join ' ')) }; exit }
+$old = [TkWin]::All('TKUP Show ')
+Start-Process -WindowStyle Normal -FilePath $Exe -ArgumentList ('--app=' + $Url), ('--window-position=' + ($SX + 40) + ',' + ($SY + 40)), '--window-size=1280,720'
+$h = [IntPtr]::Zero
+for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) {
+  Start-Sleep -Milliseconds 200
+  foreach ($win in [TkWin]::All('TKUP Show ')) { if (-not $old.Contains($win)) { $h = $win; break } }
+}
+if ($h -eq [IntPtr]::Zero) { Done 'notfound' }
+# Edge bỏ qua F11 nếu gửi khi cửa sổ vừa mở, nên chờ cửa sổ ổn định rồi thử lại vài lần.
+Start-Sleep -Milliseconds 1200
+[void][TkWin]::ShowWindow($h, 9)
+Start-Sleep -Milliseconds 300
+[void][TkWin]::SetWindowPos($h, [IntPtr]::Zero, $SX + 40, $SY + 40, [Math]::Min($SW - 80, 1280), [Math]::Min($SH - 80, 720), 4)
+Start-Sleep -Milliseconds 600
+for ($try = 0; $try -lt 5; $try++) {
+  if ([TkWin]::Covers($h, $SX, $SY, $SW, $SH)) { Done 'ok' }
+  if ([TkWin]::IsIconic($h)) { [void][TkWin]::ShowWindow($h, 9); Start-Sleep -Milliseconds 400; [void][TkWin]::SetWindowPos($h, [IntPtr]::Zero, $SX + 40, $SY + 40, [Math]::Min($SW - 80, 1280), [Math]::Min($SH - 80, 720), 4); Start-Sleep -Milliseconds 400 }
+  [void][TkWin]::SetForegroundWindow($h)
+  Start-Sleep -Milliseconds 300
+  if (($try % 2) -eq 1 -and [TkWin]::GetForegroundWindow() -eq $h) {
+    $log.Add('key')
+    [TkWin]::keybd_event(0x7A, 0, 0, [UIntPtr]::Zero); [TkWin]::keybd_event(0x7A, 0, 2, [UIntPtr]::Zero)
+  } else {
+    $log.Add('post')
+    [void][TkWin]::PostMessage($h, 0x0100, [IntPtr]0x7A, [IntPtr]0x00570001)
+    [void][TkWin]::PostMessage($h, 0x0101, [IntPtr]0x7A, [IntPtr]0x00570001)
+  }
+  Start-Sleep -Milliseconds 1400
+  $log.Add('rect ' + [TkWin]::Rect($h))
+}
+if ([TkWin]::Covers($h, $SX, $SY, $SW, $SH)) { Done 'ok' }
+Done 'notfull'
+`;
+/* Script phải chạy có cửa sổ (thu nhỏ): chạy ẩn hoàn toàn thì Edge không nhận lệnh toàn màn hình. */
+function placeOutput(s, exe, url) {
+  return new Promise((resolve) => {
+    const dir = path.join(DATA, '_app'), ps1 = path.join(dir, 'man-show.ps1'), outFile = path.join(dir, 'man-show.txt');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(ps1, '\ufeff' + PLACE_SCRIPT, 'utf8');
+      try { fs.unlinkSync(outFile); } catch {}
+      const ps = spawn('cmd.exe', ['/c', 'start', '', '/min', '/wait', 'powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1,
+        '-SX', s.x, '-SY', s.y, '-SW', s.w, '-SH', s.h, '-Exe', exe, '-Url', url, '-Out', outFile].map(String), { windowsHide: true, stdio: 'ignore' });
+      const kill = setTimeout(() => { try { ps.kill(); } catch {} }, 40000);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(kill);
+        let note = '';
+        try { note = fs.readFileSync(outFile, 'utf8').trim(); } catch {}
+        const ok = /\bok$/.test(note);
+        if (!ok) sysLog('error', 'Xếp màn show: ' + (note || 'script không chạy được'));
+        resolve({ ok, note, ran: !!note });
+      };
+      ps.on('error', finish);
+      ps.on('close', finish);
+    } catch (e) { sysLog('error', 'Xếp màn show: ' + e.message); resolve({ ok: false, note: e.message, ran: false }); }
+  });
+}
+
+/* ---------- Sự kiện: lưu trọn bộ rồi dọn thư viện ---------- */
+const EVENT_DIRS = [DIRS.banners, DIRS.videos, DIRS.preshow, DIRS.slides];
+const hasFiles = async (d) => { try { return (await fsp.readdir(d)).length > 0; } catch { return false; } };
+async function moveDir(from, to) {
+  try { await fsp.rename(from, to); return; } catch {}
+  // Ổ đĩa đang giữ file (đồng bộ, đang đọc): chép sang rồi mới xoá bản cũ.
+  await fsp.cp(from, to, { recursive: true, force: true });
+  for (let i = 0; i < 6; i++) {
+    try { await fsp.rm(from, { recursive: true, force: true }); return; } catch { await new Promise((r) => setTimeout(r, 500)); }
+  }
+  sysLog('error', 'Không dọn được thư mục cũ: ' + from);
 }
 
 /* ---------- Kênh sự kiện (tiến trình → bảng điều khiển) ---------- */
@@ -307,7 +427,7 @@ const api = {
   },
   'POST /api/open': async (req) => {
     const which = (await readJson(req)).which;
-    const p = which === 'logs' ? LOGS : which === 'media' ? MEDIA : DATA;
+    const p = which === 'logs' ? LOGS : which === 'media' ? MEDIA : which === 'events' ? EVENTS : DATA;
     await fsp.mkdir(p, { recursive: true });
     spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref();
     return { ok: true };
@@ -323,12 +443,74 @@ const api = {
       return { list: (await fsp.readFile(FEEDBACK_FILE, 'utf8')).split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) };
     } catch { return { list: [] }; }
   },
-  'POST /api/output/open': async () => {
-    const s = await externalScreen();
-    const args = s ? [`--window-position=${s.x},${s.y}`, `--window-size=${s.w},${s.h}`] : ['--window-size=1280,760'];
-    openWindow('output.html', args);
-    sysLog('output', s ? `Mở màn show trên màn hình phụ (${s.w}x${s.h})` : 'Mở màn show dạng cửa sổ');
-    return { external: !!s };
+  'GET /api/screens': async () => ({ screens: await listScreens() }),
+  'POST /api/output/open': async (req) => {
+    const want = String((await readJson(req)).screen || 'auto');
+    const screens = want === 'window' ? [] : await listScreens();
+    const s = want === 'auto' ? screens.find((x) => !x.primary) : screens.find((x) => x.id === want);
+    const exe = findBrowser();
+    let full = false, note = '';
+    if (s && exe) {
+      const r = await placeOutput(s, exe, `http://127.0.0.1:${PORT}/app/output.html`);
+      ({ ok: full, note } = r);
+      if (!r.ran) openWindow('output.html', [`--window-position=${s.x + 40},${s.y + 40}`, '--window-size=1280,720']); // script bị chặn: vẫn mở cửa sổ
+    } else openWindow('output.html', ['--window-size=1280,720']);
+    sysLog('output', s ? `Mở màn show trên màn hình ${s.id} (${s.pw}x${s.ph})${full ? ', kín màn' : ', CHƯA kín màn'}` : 'Mở màn show dạng cửa sổ');
+    return { external: !!s, full, note, screen: s ? s.id : null, w: s ? s.pw : 0, h: s ? s.ph : 0 };
+  },
+  'POST /api/event/archive': async (req) => {
+    const { name, state } = await readJson(req);
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const base = `${day}_${cleanName(name).replace(/[. ]+$/, '') || 'Su kien'}`;
+    let dir = path.join(EVENTS, base);
+    for (let i = 2; fs.existsSync(dir); i++) dir = path.join(EVENTS, `${base} (${i})`);
+    await fsp.mkdir(path.join(dir, 'media'), { recursive: true });
+    const moved = [];
+    try {
+      for (const k of EVENT_DIRS) {
+        const from = path.join(MEDIA, k);
+        if (await hasFiles(from)) { await moveDir(from, path.join(dir, 'media', k)); moved.push(k); }
+      }
+      await fsp.writeFile(path.join(dir, 'su-kien.json'), JSON.stringify({ name, savedAt: d.toISOString(), state }, null, 1), 'utf8');
+    } catch (e) {
+      // Không lưu trọn được: trả file về chỗ cũ, không xoá gì.
+      for (const k of moved) { try { await moveDir(path.join(dir, 'media', k), path.join(MEDIA, k)); } catch {} }
+      sysLog('error', 'Lưu sự kiện lỗi: ' + (e && e.message));
+      throw new Error('Không lưu được sự kiện: ' + (e && e.message));
+    }
+    try { await fsp.cp(LOGS, path.join(dir, 'nhat-ky'), { recursive: true }); } catch {}
+    sysLog('sự kiện', 'Lưu & kết thúc: ' + dir);
+    return { dir: path.basename(dir), path: dir };
+  },
+  'GET /api/event/list': async () => {
+    const list = [];
+    let names = [];
+    try { names = await fsp.readdir(EVENTS); } catch {}
+    for (const n of names) {
+      try {
+        const j = JSON.parse(await fsp.readFile(path.join(EVENTS, n, 'su-kien.json'), 'utf8')), st = j.state || {};
+        const c = (k) => (Array.isArray(st[k]) ? st[k].length : 0);
+        list.push({ dir: n, name: j.name || n, savedAt: j.savedAt || '', banners: c('banners'), videos: c('videos'), preshow: c('preshow'), decks: c('decks') });
+      } catch {}
+    }
+    return { list: list.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt))) };
+  },
+  'POST /api/event/restore': async (req) => {
+    const dir = path.join(EVENTS, cleanName((await readJson(req)).dir));
+    if (!inside(dir, EVENTS) || path.resolve(dir) === path.resolve(EVENTS)) throw new Error('Thư mục không hợp lệ');
+    const j = JSON.parse(await fsp.readFile(path.join(dir, 'su-kien.json'), 'utf8'));
+    for (const k of EVENT_DIRS) if (await hasFiles(path.join(MEDIA, k))) throw new Error('Thư viện hiện tại còn file. Hãy "Lưu & kết thúc" sự kiện đang mở trước.');
+    await fsp.mkdir(MEDIA, { recursive: true });
+    for (const k of EVENT_DIRS) {
+      const from = path.join(dir, 'media', k);
+      if (!(await hasFiles(from))) continue;
+      await fsp.rm(path.join(MEDIA, k), { recursive: true, force: true });
+      await moveDir(from, path.join(MEDIA, k));
+    }
+    // File đã về thư viện; thư mục lưu chỉ còn bản ghi cấu hình nên bỏ đi để không có hai bản.
+    try { await fsp.rm(dir, { recursive: true, force: true }); } catch {}
+    sysLog('sự kiện', 'Mở lại: ' + dir);
+    return { state: j.state || {} };
   },
 };
 
