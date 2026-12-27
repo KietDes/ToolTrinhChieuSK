@@ -30,14 +30,20 @@
       x.send(file);
     });
   }
+  /* Hộp chọn file. Ô input phải nằm trong trang: nếu để rời, trình duyệt có thể dọn nó đi trước khi người dùng chọn xong và việc chọn file sẽ không có tác dụng. */
   function pick(accept, multiple = true) {
     return new Promise((resolve) => {
+      document.querySelectorAll('input.tk-pick').forEach((x) => x.remove());
       const i = document.createElement('input');
       i.type = 'file';
+      i.className = 'tk-pick';
       i.multiple = multiple;
       i.accept = accept;
-      i.onchange = () => resolve([...i.files]);
-      i.oncancel = () => resolve([]);
+      i.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      const done = (files) => { i.remove(); resolve(files); };
+      i.addEventListener('change', () => done([...i.files]));
+      i.addEventListener('cancel', () => done([]));
+      document.body.appendChild(i);
       i.click();
     });
   }

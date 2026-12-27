@@ -14,7 +14,7 @@
       videoEndAction: 'hold', videoVolume: 1, bannerFit: 'contain', videoFit: 'contain', slideFit: 'contain',
       bannerAutoSec: 0, preshowVolume: 0, preshowImageSec: 8,
     },
-    music: [], banners: [], videos: [], preshow: [], decks: [],
+    music: [], banners: [], videos: [], preshow: [], decks: [], pins: [],
     random: { mode: 'list', from: 1, to: 300, listText: '', noRepeat: true, spinSec: 4, count: 1, title: 'QUAY SỐ MAY MẮN', winners: [] },
     timer: { seconds: 30, scene: 'none', music: 'fade', showOnOutput: false },
     runtime: { live: null },
@@ -245,6 +245,41 @@
     });
   }
   on('mark', markCards);
+
+  /* ---------- Cảnh nhanh (như danh sách Scenes của OBS) ---------- */
+  function renderPins() {
+    const bar = $('#pinBar'), pins = TK.state.pins;
+    bar.textContent = '';
+    pins.forEach((p, i) => {
+      const ok = !!toScene(p.desc, { preview: true });
+      bar.append(h('button', {
+        class: 'scene-btn' + (ok ? '' : ' gone'), 'data-key': key(p.desc),
+        title: describe(p.desc) + '\nBấm: xem trước · Bấm đúp: chiếu ngay · Chuột phải: tuỳ chọn',
+        onclick: () => setPreview(p.desc), ondblclick: () => take(p.desc),
+        oncontextmenu: (e) => menu(e, [
+          { label: 'Chiếu ngay', run: () => take(p.desc) },
+          { label: 'Đổi tên nút', run: async () => { const n = await promptBox('Tên nút cảnh nhanh', p.label || describe(p.desc)); if (n) { p.label = n; save(); renderPins(); } } },
+          '-',
+          i > 0 && { label: 'Chuyển sang trái', run: () => { pins.splice(i - 1, 0, pins.splice(i, 1)[0]); save(); renderPins(); } },
+          i < pins.length - 1 && { label: 'Chuyển sang phải', run: () => { pins.splice(i + 1, 0, pins.splice(i, 1)[0]); save(); renderPins(); } },
+          '-',
+          { label: 'Bỏ ghim', danger: true, run: () => { pins.splice(i, 1); save(); renderPins(); } },
+        ]),
+      }, p.label || describe(p.desc)));
+    });
+    bar.append(h('button', { class: 'scene-add', title: 'Ghim cảnh đang ở màn xem trước thành một nút bấm nhanh', onclick: () => pin(TK.preview) }, '+ Ghim cảnh đang xem trước'));
+    if (!pins.length) bar.append(h('span', { class: 'hint' }, 'Ghim banner, video, slide hay dùng vào đây để chuyển cảnh bằng một cú bấm.'));
+    markCards();
+  }
+  function pin(d) {
+    if (!d || !toScene(d, { preview: true })) { toast('Hãy chọn một nguồn lên màn xem trước rồi bấm ghim.', 'warn'); return; }
+    if (TK.state.pins.some((p) => key(p.desc) === key(d))) { toast('Cảnh này đã được ghim rồi.', 'warn'); return; }
+    TK.state.pins.push({ desc: Object.assign({}, d), label: '' });
+    save();
+    renderPins();
+    log('cảnh nhanh', 'Ghim: ' + describe(d));
+  }
+  on('lists', renderPins);
 
   /* ---------- Trạng thái từ màn show ---------- */
   let seeking = false;
@@ -495,7 +530,7 @@
   const onTick = (fn) => { tickFns.add(fn); return () => tickFns.delete(fn); };
 
   Object.assign(TK, {
-    ACCEPT, progress, importMedia, onTick,
+    ACCEPT, progress, importMedia, onTick, pin, renderPins,
     $, $$, h, uid, fmt, on, emit, toast, menu, dialog, confirmBox, promptBox, save, log, url, find, key, describe, toScene,
     setPreview, take, black, retake, cmd, normalize, applyTheme, checkMissing, refreshLabels,
     core: { initBus, initTransport, initOutput, bindSettings, initTabs, initKeys, initDrop },

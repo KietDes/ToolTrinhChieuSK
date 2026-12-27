@@ -19,7 +19,7 @@
   function render(cat) {
     const C = CATS[cat], list = TK.state[cat], grid = $(C.grid);
     grid.textContent = '';
-    if (!list.length) { grid.append(h('div', { class: 'empty' }, C.empty)); return; }
+    if (!list.length) { grid.append(h('div', { class: 'empty click', onclick: () => add(cat) }, C.empty + '\nBấm vào đây để chọn file.')); return; }
     list.forEach((it, i) => {
       const isVideo = cat === 'videos' || (cat === 'preshow' && it.kind !== 'image');
       const src = TK.url(it.path);
@@ -34,8 +34,9 @@
         ondblclick: () => { if (cat !== 'preshow') TK.take(desc); },
         oncontextmenu: (e) => TK.menu(e, [
           cat !== 'preshow' && { label: 'Chiếu ngay', run: () => TK.take(desc) },
+          cat !== 'preshow' && { label: 'Ghim vào Cảnh nhanh', run: () => TK.pin(desc) },
           cat === 'videos' && { label: it.loop ? 'Tắt lặp lại' : 'Bật lặp lại', run: () => { it.loop = !it.loop; TK.save(); render(cat); } },
-          { label: 'Đổi tên', run: async () => { const n = await TK.promptBox('Đổi tên', it.name); if (n) { it.name = n; TK.save(); render(cat); TK.refreshLabels(); } } },
+          { label: 'Đổi tên', run: async () => { const n = await TK.promptBox('Đổi tên', it.name); if (n) { it.name = n; TK.save(); render(cat); TK.refreshLabels(); TK.emit('lists'); } } },
           '-',
           i > 0 && { label: 'Chuyển lên trước', run: () => move(cat, i, -1) },
           i < list.length - 1 && { label: 'Chuyển ra sau', run: () => move(cat, i, 1) },
@@ -110,7 +111,8 @@
         onclick: () => { slides.sel = d.id; renderDecks(); },
         oncontextmenu: (e) => TK.menu(e, [
           { label: 'Chiếu từ slide đầu', run: () => TK.take({ type: 'slide', deckId: d.id, page: 0 }) },
-          { label: 'Đổi tên', run: async () => { const n = await TK.promptBox('Đổi tên bộ slide', d.name); if (n) { d.name = n; TK.save(); renderDecks(); TK.refreshLabels(); } } },
+          { label: 'Ghim slide đầu vào Cảnh nhanh', run: () => TK.pin({ type: 'slide', deckId: d.id, page: 0 }) },
+          { label: 'Đổi tên', run: async () => { const n = await TK.promptBox('Đổi tên bộ slide', d.name); if (n) { d.name = n; TK.save(); renderDecks(); TK.refreshLabels(); TK.emit('lists'); } } },
           '-',
           i > 0 && { label: 'Chuyển lên trên', run: () => { decks.splice(i - 1, 0, decks.splice(i, 1)[0]); TK.save(); renderDecks(); } },
           i < decks.length - 1 && { label: 'Chuyển xuống dưới', run: () => { decks.splice(i + 1, 0, decks.splice(i, 1)[0]); TK.save(); renderDecks(); } },
@@ -124,13 +126,17 @@
   function renderPages() {
     const grid = $('#slideGrid'), d = deckOf(slides.sel);
     grid.textContent = '';
-    if (!d) { grid.append(h('div', { class: 'empty' }, 'Nhập file PowerPoint, PDF hoặc bộ ảnh để bắt đầu.\nCanva: Chia sẻ → Tải xuống → PDF tiêu chuẩn hoặc PPTX. Google Slides: dán link, hoặc Tệp → Tải xuống → PDF.')); updateInfo(); return; }
+    if (!d) { grid.append(h('div', { class: 'empty click', onclick: () => importPaths() }, 'Bấm vào đây để chọn file. Nhập file PowerPoint, PDF hoặc bộ ảnh để bắt đầu.\nCanva: Chia sẻ → Tải xuống → PDF tiêu chuẩn hoặc PPTX. Google Slides: dán link, hoặc Tệp → Tải xuống → PDF.')); updateInfo(); return; }
     d.pages.forEach((p, i) => {
       const desc = { type: 'slide', deckId: d.id, page: i };
       grid.append(h('div', {
         class: 'item', 'data-key': TK.key(desc),
         onclick: () => TK.setPreview(desc),
         ondblclick: () => TK.take(desc),
+        oncontextmenu: (e) => TK.menu(e, [
+          { label: 'Chiếu ngay', run: () => TK.take(desc) },
+          { label: 'Ghim slide này vào Cảnh nhanh', run: () => TK.pin(desc) },
+        ]),
       },
         h('img', { class: 'thumb', src: TK.url(d.dir + '/' + (d.thumbs[i] || p)), loading: 'lazy', decoding: 'async', alt: '' }),
         h('span', { class: 'badge' }, ''), h('span', { class: 'num-tag' }, String(i + 1))));
@@ -170,6 +176,7 @@
     TK.save();
     TK.log('slide', 'Xoá bộ: ' + d.name);
     renderDecks();
+    TK.emit('lists');
   }
 
   /* ---------- Nhập slide ---------- */
@@ -243,6 +250,7 @@
     slides.sel = deck.id;
     TK.save();
     renderDecks();
+    TK.emit('lists');
     TK.log('slide', `Nhập "${deck.name}" — ${deck.pages.length} slide`);
     TK.toast(`Đã nhập "${deck.name}": ${deck.pages.length} slide.`, 'ok');
   }
@@ -313,6 +321,7 @@
     $('#videoAdd').onclick = () => add('videos');
     $('#preshowAdd').onclick = () => add('preshow');
     $('#preshowGo').onclick = () => TK.take({ type: 'preshow' });
+    $('#preshowPin').onclick = () => TK.pin({ type: 'preshow' });
     const pv = $('#preshowVol'), pvt = $('#preshowVolTxt');
     const syncVol = () => { const v = Math.round(TK.state.settings.preshowVolume * 100); pv.value = v; pvt.textContent = v ? v + '%' : 'Tắt tiếng'; };
     syncVol();

@@ -4,6 +4,7 @@
 
 ## Tính năng
 
+- **Cảnh nhanh**: ghim banner, video, slide hay dùng thành một hàng nút (giống danh sách Scenes của OBS) để chuyển cảnh bằng một cú bấm.
 - **Hai màn hình**: *Xem trước* và *Đang chiếu*. Bấm 1 lần để xem trước, bấm đúp hoặc nút **CHIẾU** (Enter) để đưa lên màn show.
 - **Màn show riêng**: chọn màn hình LED để chiếu toàn màn hình, hoặc mở dạng cửa sổ tự kéo.
 - **Nhạc sự kiện**: mỗi bài một ô, bấm là phát. Nút **NHỎ DẦN RỒI TẮT** (phím F), lặp lại, âm lượng riêng từng bài.

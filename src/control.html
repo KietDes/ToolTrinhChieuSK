@@ -54,6 +54,11 @@
       </div>
     </div>
 
+    <div class="pin-row">
+      <span class="pin-title" title="Giống danh sách Scenes của OBS: ghim những cảnh hay dùng để chuyển bằng một cú bấm">Cảnh nhanh</span>
+      <div id="pinBar" class="pin-bar"></div>
+    </div>
+
     <nav class="tabs" id="tabs">
       <button data-tab="slides" class="on">Slide</button>
       <button data-tab="banners">Banner</button>
@@ -125,6 +130,7 @@
         <div class="row">
           <button class="btn pri sm" id="preshowAdd">Thêm video / ảnh chờ</button>
           <button class="btn acc sm" id="preshowGo">Chạy vòng lặp chờ</button>
+          <button class="btn sm" id="preshowPin">Ghim vào Cảnh nhanh</button>
           <label class="field-inline"><span>Âm lượng</span><input type="range" min="0" max="100" id="preshowVol"><span id="preshowVolTxt" class="mono"></span></label>
           <label class="field-inline"><span>Mỗi ảnh hiện</span><input type="number" min="1" max="600" data-set="preshowImageSec" class="num"><span>giây</span></label>
           <span class="spacer"></span>
@@ -163,6 +169,7 @@
           <div class="rnd-col">
             <div class="row">
               <button class="btn sm" id="rndShow">Đưa màn quay số lên xem trước</button>
+              <button class="btn sm" id="rndPin">Ghim vào Cảnh nhanh</button>
               <button class="btn pri" id="rndSpin">QUAY</button>
               <button class="btn acc" id="rndStop" disabled>Chốt ngay</button>
               <button class="btn sm" id="rndIdle">Về màn chờ quay</button>

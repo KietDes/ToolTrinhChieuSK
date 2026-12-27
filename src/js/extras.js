@@ -157,6 +157,7 @@
       inp.click();
     };
     $('#rndShow').onclick = () => TK.setPreview({ type: 'random' });
+    $('#rndPin').onclick = () => TK.pin({ type: 'random' });
     $('#rndSpin').onclick = spin;
     $('#rndStop').onclick = stop;
     $('#rndIdle').onclick = idle;

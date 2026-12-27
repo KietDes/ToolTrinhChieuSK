@@ -3,6 +3,14 @@
   'use strict';
   const TK = window.TK, api = window.api, { $ } = TK;
   try {
+    // Chỉ cho một bảng điều khiển hoạt động: hai cửa sổ cùng điều khiển sẽ ghi đè cấu hình của nhau.
+    if (navigator.locks) {
+      const mine = await new Promise((res) => navigator.locks.request('tkup-control', { ifAvailable: true }, (lock) => { res(!!lock); return lock ? new Promise(() => {}) : undefined; }));
+      if (!mine) {
+        document.body.insertAdjacentHTML('beforeend', '<div class="modal-back"><div class="modal"><h3>TKUP Show đang mở ở cửa sổ khác</h3><p>Hãy dùng cửa sổ bảng điều khiển đang mở sẵn và đóng cửa sổ này.</p></div></div>');
+        return;
+      }
+    }
     const init = await api.init();
     TK.info = init;
     TK.baseUrl = init.baseUrl;
@@ -24,6 +32,7 @@
     TK.core.initKeys();
     TK.core.initDrop();
     TK.refreshLabels();
+    TK.renderPins();
     TK.core.initBus();
 
     $('#btnTake').onclick = () => TK.take();
